@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Judge - Contest Mode</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        /* --- 1. CSS VARIABLES & BASE --- */
+        :root {
+            --bg-dark: #1e1e1e;
+            --bg-panel: #252526;
+            --bg-header: #333333;
+            --border: #3e3e42;
+            --accent: #007acc; 
+            --accent-hover: #0062a3;
+            --text-main: #cccccc;
+            --text-bright: #ffffff;
+            --success: #4caf50;
+            --error: #f44336;
+            --warning: #ff9800;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        /* --- 2. HEADER --- */
+        header {
+            height: 48px;
+            background: var(--bg-header);
+            display: flex; 
+            align-items: center; 
+            padding: 0 20px; 
+            border-bottom: 1px solid var(--border); 
+            justify-content: space-between; 
+            flex-shrink: 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 20;
+        }
+        .brand { 
+            font-weight: 600; 
+            color: white; 
+            display: flex; 
+            gap: 12px; 
+            align-items: center; 
+            font-size: 1.1rem;
+            letter-spacing: 0.5px;
+        }
+        .header-controls { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; }
+        .timer { 
+            color: #dcdcdc; 
+            font-family: 'Consolas', monospace; 
+            background: rgba(255,255,255,0.1);
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+        .user-avatar { 
+            width: 32px; 
+            height: 32px; 
+            background: linear-gradient(45deg, #007acc, #005a9e);
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            color: white; 
+            cursor: pointer;
+            transition: transform 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .user-avatar:hover { transform: scale(1.1); }
+
+        /* --- 3. LAYOUT CONTAINER --- */
+        .main-container { display: flex; flex: 1; height: calc(100vh - 48px); position: relative; }
+
+        /* --- 4. LEFT PANE (Problem Description) --- */
+        .left-pane {
+            width: 40%; 
+            min-width: 300px; 
+            display: flex; 
+            flex-direction: column; 
+            background: var(--bg-dark); 
+            border-right: 1px solid var(--border);
+        }
+
+        /* Tabs Header */
+        .tabs-header { 
+            display: flex; 
+            background: #2d2d2d; 
+            border-bottom: 1px solid var(--border); 
+            flex-shrink: 0; 
+        }
+        .tab-btn { 
+            padding: 12px 18px; 
+            cursor: pointer; 
+            color: #999; 
+            font-size: 0.9rem; 
+            border-right: 1px solid var(--border); 
+            transition: all 0.2s ease; 
+            white-space: nowrap; 
+            display: flex; 
+            gap: 8px; 
+            align-items: center;
+            position: relative;
+            user-select: none;
+        }
+        .tab-btn:hover { color: white; background: #333; }
+        .tab-btn.active { 
+            background: var(--bg-dark); 
+            color: white; 
+            font-weight: 500;
+        }
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: var(--accent);
+        }
+
+        /* Tab Contents */
+        .tab-content { 
+            flex: 1; 
+            padding: 24px; 
+            overflow-y: auto; 
+            display: none; 
+            animation: fadeIn 0.3s ease;
+        }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Problem Selector */
+        .problem-select-wrapper {
+            background: #252526;
+            padding: 15px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+        .problem-select-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            color: #888;
+            margin-bottom: 8px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .custom-select {
+            width: 100%;
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            outline: none;
+        }
+        .custom-select:hover { border-color: var(--accent); }
+
+        /* Problem Details */
+        h2 { margin-top: 0; color: white; font-size: 1.6rem; margin-bottom: 12px; font-weight: 500; }
+        
+        .difficulty { 
+            display: inline-block; 
+            padding: 4px 12px; 
+            border-radius: 12px; 
+            font-size: 0.8rem; 
+            font-weight: 600; 
+            margin-bottom: 20px; 
+            border: 1px solid transparent;
+        }
+        .difficulty.Easy { background: rgba(76, 175, 80, 0.2); color: #81c784; border-color: #2e4b30; }
+        .difficulty.Medium { background: rgba(255, 152, 0, 0.2); color: #ffb74d; border-color: #6d4c00; }
+        .difficulty.Hard { background: rgba(244, 67, 54, 0.2); color: #e57373; border-color: #7f1d1d; }
+
+        p, li { line-height: 1.7; font-size: 0.95rem; color: #cccccc; margin-bottom: 15px; }
+        code { background: rgba(255,255,255,0.1); padding: 2px 5px; border-radius: 4px; font-family: 'Consolas', monospace; color: #d7ba7d; }
+
+        /* IO Box */
+        .io-container { 
+            margin-bottom: 20px; 
+            background: #202021; 
+            border-radius: 8px; 
+            border: 1px solid var(--border); 
+            overflow: hidden; 
+            transition: border-color 0.2s;
+        }
+        .io-container:hover { border-color: #555; }
+        .io-header { 
+            background: #2d2d2d; 
+            padding: 8px 12px; 
+            font-size: 0.85rem; 
+            font-weight: 600; 
+            color: #9cdcfe; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-bottom: 1px solid #333;
+        }
+        .copy-btn { 
+            background: transparent; 
+            border: none; 
+            color: #777; 
+            cursor: pointer; 
+            font-size: 0.8rem; 
+            transition: color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .copy-btn:hover { color: white; }
+        .io-content { 
+            margin: 0; 
+            padding: 12px; 
+            font-family: 'Consolas', monospace; 
+            font-size: 0.95rem; 
+            color: #d4d4d4; 
+            background: #1e1e1e; 
+            white-space: pre-wrap; 
+            word-wrap: break-word; 
+            line-height: 1.5;
+        }
+
+        /* History Table */
+        .history-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 10px; }
+        .history-table th { text-align: left; border-bottom: 1px solid #444; color: #888; padding: 12px 8px; font-weight: 500; }
+        .history-table td { padding: 12px 8px; border-bottom: 1px solid #333; color: #ccc; }
+        .history-table tr:hover td { background: #2a2a2a; }
+        .status-wa { color: var(--error); }
+        .status-ac { color: var(--success); font-weight: bold; }
+
+        /* --- 5. RESIZERS --- */
+        .resizer-v { width: 8px; cursor: col-resize; background: var(--bg-dark); border-left: 1px solid #333; z-index: 10; transition: background 0.2s; position: relative; }
+        .resizer-v:hover, .resizer-v.active { background: var(--accent); border-left: 1px solid var(--accent); }
+
+        .resizer-h { height: 8px; cursor: row-resize; background: #2d2d2d; border-top: 1px solid #333; z-index: 10; position: relative; display: flex; justify-content: center; align-items: center;}
+        .resizer-h:hover, .resizer-h.active { background: var(--accent); border-top: 1px solid var(--accent); }
+
+        /* --- 6. RIGHT PANE (Editor) --- */
+        .right-pane { flex: 1; display: flex; flex-direction: column; background: var(--bg-dark); min-width: 300px; }
+        
+        .editor-toolbar { 
+            height: 48px;
+            background: #252526; 
+            display: flex; 
+            align-items: center; 
+            padding: 0 15px; 
+            border-bottom: 1px solid var(--border); 
+            gap: 15px; 
+            flex-shrink: 0; 
+        }
+        
+        select.lang-select { 
+            background: #3c3c3c; 
+            color: white; 
+            border: 1px solid #555; 
+            padding: 6px 12px; 
+            border-radius: 4px; 
+            outline: none; 
+            cursor: pointer; 
+            font-size: 0.9rem;
+            transition: border 0.2s;
+        }
+        select.lang-select:hover { border-color: var(--accent); }
+
+        #monaco-container { flex: 1; width: 100%; overflow: hidden; position: relative; }
+
+        /* --- 7. CONSOLE PANE --- */
+        .console-pane { height: 200px; background: var(--bg-panel); display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+        .console-header { padding: 0; background: #222; font-size: 0.85rem; display: flex; border-bottom: 1px solid #333; }
+        .c-tab { 
+            padding: 10px 20px; 
+            cursor: pointer; 
+            color: #888; 
+            border-right: 1px solid #333; 
+            transition: 0.2s;
+            font-weight: 500;
+        }
+        .c-tab:hover { color: white; background: #333; }
+        .c-tab.active { color: white; background: #1e1e1e; border-top: 2px solid var(--accent); border-bottom: none; }
+        
+        .console-body { flex: 1; padding: 15px; overflow-y: auto; font-family: 'Consolas', monospace; display: none; position: relative;}
+        .console-body.active { display: block; animation: fadeIn 0.2s ease; }
+        
+        .custom-input { 
+            width: 100%; height: 100%; 
+            background: #1e1e1e; border: 1px solid #444; border-radius: 4px;
+            color: #ccc; padding: 12px; 
+            font-family: 'Consolas', monospace; resize: none; outline: none; 
+        }
+        .custom-input:focus { border-color: var(--accent); }
+
+        /* Test Case Results Style */
+        .tc-item {
+            background: #333; 
+            padding: 10px; 
+            border-radius: 4px; 
+            margin-bottom: 8px; 
+            font-size: 0.9rem;
+            border-left: 3px solid #555;
+            animation: fadeIn 0.3s;
+        }
+        .tc-header { display: flex; justify-content: space-between; align-items: center; }
+        .tc-detail {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #444;
+            color: #aaa;
+            font-size: 0.85rem;
+            display: none; /* Ẩn mặc định, hiện khi sai */
+        }
+        
+        /* Footer */
+        .footer { 
+            height: 50px; 
+            background: #2d2d2d; 
+            border-top: 1px solid var(--border); 
+            display: flex; 
+            align-items: center; 
+            justify-content: flex-end; 
+            padding: 0 20px; 
+            gap: 12px; 
+            flex-shrink: 0; 
+        }
+        
+        .btn { 
+            padding: 8px 20px; 
+            border: none; 
+            border-radius: 4px; 
+            font-weight: 600; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            gap: 8px; 
+            font-size: 0.9rem; 
+            transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            color: white;
+        }
+        .btn-run { background: #4e4e4e; }
+        .btn-run:hover { background: #5e5e5e; transform: translateY(-1px); }
+        
+        .btn-submit { background: linear-gradient(135deg, #4caf50, #45a049); }
+        .btn-submit:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 4px 8px rgba(76, 175, 80, 0.3); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: #424242; border-radius: 5px; border: 2px solid var(--bg-dark); }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand"><i class="fa-solid fa-code" style="color: var(--accent);"></i> Ultimate Judge Pro</div>
+        <div class="header-controls">
+            <span class="timer"><i class="fa-regular fa-clock"></i> 00:14:25</span>
+            <div class="user-avatar" title="User Profile"><i class="fa-solid fa-user"></i></div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        
+        <div class="left-pane" id="leftPane">
+            <div class="tabs-header">
+                <div class="tab-btn active" onclick="switchLeftTab('desc', this)"><i class="fa-regular fa-file-lines"></i> Đề bài</div>
+                <div class="tab-btn" onclick="switchLeftTab('history', this)"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử</div>
+                <div class="tab-btn" onclick="switchLeftTab('solution', this)"><i class="fa-solid fa-lightbulb"></i> Lời giải</div>
+            </div>
+
+            <div id="tab-desc" class="tab-content active">
+                
+                <div class="problem-select-wrapper">
+                    <div class="problem-select-label">Chọn bài tập:</div>
+                    <select id="problemSelect" class="custom-select" onchange="changeProblem(this.value)">
+                        </select>
+                </div>
+
+                <div id="problem-content">
+                    <div style="text-align:center; margin-top: 50px; color: #666;">
+                        <i class="fa-solid fa-spinner fa-spin" style="font-size: 2rem;"></i>
+                        <p>Loading data...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-history" class="tab-content">
+                <h3 style="color:white">Submission History</h3>
+                <table class="history-table">
+                    <thead><tr><th>Trạng thái</th><th>Thời gian</th><th>Runtime</th></tr></thead>
+                    <tbody id="history-body">
+                        </tbody>
+                </table>
+            </div>
+
+            <div id="tab-solution" class="tab-content">
+                <h3 style="color:white">Solution Idea</h3>
+                <div style="filter: blur(5px); opacity: 0.5;">
+                    <p>Lorem ipsum dolor sit amet...</p>
+                    <pre class="io-content">Code here...</pre>
+                </div>
+                <div style="text-align: center; margin-top: -50px; position: relative;">
+                    <button class="btn btn-run" style="margin: 0 auto;"><i class="fa-solid fa-lock"></i> Locked</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="resizer-v" id="dragV"></div>
+
+        <div class="right-pane">
+            <div class="editor-toolbar">
+                <select id="langSelect" class="lang-select" onchange="changeLanguage()">
+                    <option value="cpp">C++ 20 (GCC)</option>
+                    <option value="java">Java 17</option>
+                    <option value="python">Python 3</option>
+                    <option value="javascript">JavaScript</option>
+                </select>
+                <div style="flex:1"></div>
+                <i class="fa-solid fa-gear" style="color:#888; cursor:pointer;" title="Settings"></i>
+            </div>
+
+            <div id="monaco-container"></div>
+            
+            <div class="resizer-h" id="dragH"></div>
+
+            <div class="console-pane" id="consolePane">
+                <div class="console-header">
+                    <div class="c-tab active" onclick="switchConsoleTab('testcase', this)">Testcase</div>
+                    <div class="c-tab" onclick="switchConsoleTab('result', this)">Run Result</div>
+                </div>
+                
+                <div id="con-testcase" class="console-body active">
+                    <textarea class="custom-input" id="testcase-input"></textarea>
+                </div>
+                
+                <div id="con-result" class="console-body">
+                    <div id="result-content" style="color: #888;">Chưa có kết quả. Hãy chạy code!</div>
+                </div>
+            </div>
+
+            <div class="footer">
+                <span id="status-msg" style="margin-right: auto; color: #888;">Ready</span>
+                <button class="btn btn-run" onclick="runCode()"><i class="fa-solid fa-play"></i> Run</button>
+                <button class="btn btn-submit" onclick="submitCode()"><i class="fa-solid fa-cloud-arrow-up"></i> Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js"></script>
+    
+    <script>
+        var editor; 
+        var currentProblemIndex = 0; 
+        var currentTemplates = {}; 
+
+        // --- A. QUẢN LÝ LOCALSTORAGE ---
+        function getSolvedList() {
+            const data = localStorage.getItem('my_contest_solved');
+            return data ? JSON.parse(data) : [];
+        }
+
+        function markSolved(problemId) {
+            let list = getSolvedList();
+            if(!list.includes(problemId)) {
+                list.push(problemId);
+                localStorage.setItem('my_contest_solved', JSON.stringify(list));
+                updateSelectMenu(); 
+            }
+        }
+
+        // --- B. KHỞI TẠO MENU ---
+        function initProblemMenu() {
+            if(typeof contestData === 'undefined' || contestData.length === 0) {
+                alert("Không tìm thấy dữ liệu trong data.js");
+                return;
+            }
+            updateSelectMenu();
+            renderProblemUI(0);
+        }
+
+        function updateSelectMenu() {
+            const select = document.getElementById('problemSelect');
+            const solvedList = getSolvedList();
+            select.innerHTML = ''; 
+
+            contestData.forEach((prob, index) => {
+                const isSolved = solvedList.includes(prob.id);
+                const option = document.createElement('option');
+                option.value = index;
+                option.text = (isSolved ? "✅ " : "⬜ ") + prob.title;
+                if(index === currentProblemIndex) option.selected = true;
+                select.appendChild(option);
+            });
+        }
+
+        function changeProblem(index) {
+            currentProblemIndex = parseInt(index);
+            renderProblemUI(currentProblemIndex);
+            if(editor) changeLanguage();
+        }
+
+        // --- C. RENDER GIAO DIỆN BÀI TẬP ---
+        function renderProblemUI(index) {
+            const prob = contestData[index];
+            const container = document.getElementById('problem-content');
+            let html = '';
+
+            html += `<h2>${prob.title}</h2>`;
+            html += `<div class="difficulty ${prob.difficulty}">${prob.difficulty}</div>`;
+            html += prob.description;
+            html += `<hr style="border-color: #333; margin: 25px 0;">`;
+
+            prob.examples.forEach((ex, idx) => {
+                html += `<h3 style="color:white; margin-bottom:15px; margin-top:${idx > 0 ? '30px' : '0'}">Ví dụ ${idx + 1}:</h3>`;
+                html += `<div class="io-container"><div class="io-header"><span>Input</span><button class="copy-btn" onclick="copyText(this, '${ex.input}')"><i class="fa-regular fa-copy"></i> Copy</button></div><pre class="io-content">${ex.input}</pre></div>`;
+                html += `<div class="io-container"><div class="io-header"><span>Output</span><button class="copy-btn" onclick="copyText(this, '${ex.output}')"><i class="fa-regular fa-copy"></i> Copy</button></div><pre class="io-content">${ex.output}</pre></div>`;
+                if(ex.explanation) html += `<p style="color:#888; font-style:italic;">Giải thích: ${ex.explanation}</p>`;
+            });
+
+            container.innerHTML = html;
+            currentTemplates = prob.templates;
+
+            // Set testcase input mặc định
+            if(prob.examples.length > 0) {
+                 document.getElementById('testcase-input').value = prob.examples[0].input;
+            }
+        }
+
+        // --- D. MONACO EDITOR SETUP ---
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            initProblemMenu();
+            editor = monaco.editor.create(document.getElementById('monaco-container'), {
+                value: currentTemplates['cpp'] || '',
+                language: 'cpp',
+                theme: 'vs-dark',
+                automaticLayout: false, 
+                fontSize: 14,
+                fontFamily: 'Consolas, "Courier New", monospace',
+                minimap: { enabled: false },
+                padding: { top: 15, bottom: 10 },
+                lineHeight: 22,
+            });
+            window.addEventListener('resize', () => editor.layout());
+        });
+
+        // --- E. SỰ KIỆN GIAO DIỆN ---
+        function switchLeftTab(tabName, btn) {
+            document.querySelectorAll('#leftPane .tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            document.querySelectorAll('.tabs-header .tab-btn').forEach(el => el.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function switchConsoleTab(tabName, btn) {
+            document.querySelectorAll('.console-body').forEach(el => el.classList.remove('active'));
+            document.getElementById('con-' + tabName).classList.add('active');
+            document.querySelectorAll('.console-header .c-tab').forEach(el => el.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function changeLanguage() {
+            if (!editor) return;
+            const lang = document.getElementById('langSelect').value;
+            let monacoLang = lang === 'cpp' ? 'cpp' : lang;
+            monaco.editor.setModelLanguage(editor.getModel(), monacoLang);
+            editor.setValue(currentTemplates[lang] || '');
+        }
+
+        function copyText(btn, text) {
+            navigator.clipboard.writeText(text);
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check" style="color:var(--success)"></i> Copied';
+            setTimeout(() => btn.innerHTML = originalHTML, 1500);
+        }
+
+        // --- F. LOGIC CHẤM BÀI (NEW TEST CASE LOGIC) ---
+        
+        function runCode() {
+            // Chỉ chạy test case nhập tay
+            const status = document.getElementById('status-msg');
+            const resultContent = document.getElementById('result-content');
+            document.querySelectorAll('.c-tab')[1].click(); 
+            
+            status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Compiling...';
+            resultContent.innerHTML = '<span style="color:#fdd835"><i class="fa-solid fa-terminal"></i> Compiling and running...</span>';
+
+            setTimeout(() => {
+                status.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Finished';
+                resultContent.innerHTML = `
+                    <div style="color: #ccc; margin-bottom: 8px;">Input: ${document.getElementById('testcase-input').value.substring(0,30)}...</div>
+                    <div style="color: var(--success); font-weight: bold;">Output: [Program Output]</div>
+                `;
+            }, 800);
+        }
+
+        // HÀM QUAN TRỌNG: CHẤM BÀI VỚI DANH SÁCH TEST CASE
+        function submitCode() {
+            const status = document.getElementById('status-msg');
+            const resultContent = document.getElementById('result-content');
+            const currentProb = contestData[currentProblemIndex];
+            const testcases = currentProb.testcases || [];
+
+            // 1. UI Reset
+            document.querySelectorAll('.c-tab')[1].click(); 
+            status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Judging...';
+            
+            let htmlList = `<div style="margin-bottom:12px; font-weight:600; color:#ccc;">Running ${testcases.length} test cases...</div>`;
+            htmlList += `<div id="tc-list-container"></div>`;
+            resultContent.innerHTML = htmlList;
+            
+            const listContainer = document.getElementById('tc-list-container');
+            let passedCount = 0;
+
+            // 2. Loop chạy giả lập từng Test Case
+            testcases.forEach((tc, i) => {
+                // Tạo phần tử UI cho từng dòng test
+                const item = document.createElement('div');
+                item.className = 'tc-item';
+                item.innerHTML = `
+                    <div class="tc-header">
+                        <span><i class="fa-solid fa-flask" style="color:#555; margin-right:8px;"></i> Test Case ${i+1} ${tc.hidden ? '(Hidden)' : ''}</span>
+                        <span id="tc-status-${i}" style="color:#888;"><i class="fa-solid fa-circle-notch fa-spin"></i> Pending</span>
+                    </div>
+                    <div id="tc-detail-${i}" class="tc-detail">
+                        <div>Input: <code style="color:white">${tc.input}</code></div>
+                        <div style="margin-top:4px;">Expected: <code style="color:var(--success)">${tc.expected}</code></div>
+                        <div style="margin-top:4px;">Output: <code style="color:var(--error)">Error/Wrong Output</code></div>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+
+                // Giả lập delay (mô phỏng server chấm)
+                setTimeout(() => {
+                    const statusSpan = document.getElementById(`tc-status-${i}`);
+                    const detailDiv = document.getElementById(`tc-detail-${i}`);
+                    const itemDiv = item;
+
+                    // Logic giả lập: Luôn đúng (để demo) hoặc random lỗi
+                    // Bạn có thể sửa dòng này: const isPass = Math.random() > 0.1; để thử sai
+                    const isPass = true; 
+
+                    if (isPass) {
+                        statusSpan.innerHTML = '<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> Passed</span>';
+                        itemDiv.style.borderLeftColor = 'var(--success)';
+                        passedCount++;
+                    } else {
+                        statusSpan.innerHTML = '<span style="color:var(--error)"><i class="fa-solid fa-circle-xmark"></i> Wrong Answer</span>';
+                        itemDiv.style.borderLeftColor = 'var(--error)';
+                        detailDiv.style.display = 'block'; // Hiện chi tiết lỗi
+                    }
+
+                    // Nếu là case cuối cùng thì tổng kết
+                    if (i === testcases.length - 1) {
+                        finalizeSubmission(passedCount, testcases.length);
+                    }
+                }, 600 * (i + 1)); // Delay tăng dần cho từng case
+            });
+        }
+
+        function finalizeSubmission(passed, total) {
+            const status = document.getElementById('status-msg');
+            const historyBody = document.getElementById('history-body');
+
+            if (passed === total) {
+                // ACCEPTED
+                status.innerHTML = '<span style="color:var(--success); font-weight:bold;">Accepted</span>';
+                confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 }, colors: ['#4caf50', '#8bc34a', '#ffffff'] });
+                
+                // Lưu trạng thái & Cập nhật menu
+                markSolved(contestData[currentProblemIndex].id);
+                
+                // Thêm vào lịch sử
+                const row = historyBody.insertRow(0);
+                row.innerHTML = `<td class="status-ac">Accepted</td><td>Just now</td><td>${Math.floor(Math.random() * 20)} ms</td>`;
+            } else {
+                // WRONG ANSWER
+                status.innerHTML = '<span style="color:var(--error); font-weight:bold;">Wrong Answer</span>';
+                
+                const row = historyBody.insertRow(0);
+                row.innerHTML = `<td class="status-wa">Wrong Answer (${passed}/${total})</td><td>Just now</td><td>N/A</td>`;
+            }
+        }
+
+        // --- G. RESIZERS (GIỮ NGUYÊN) ---
+        const resizerV = document.getElementById('dragV');
+        const leftPane = document.getElementById('leftPane');
+        const monacoBox = document.getElementById('monaco-container');
+
+        resizerV.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            document.addEventListener('mousemove', onMouseMoveV);
+            document.addEventListener('mouseup', onMouseUpV);
+            resizerV.classList.add('active');
+            document.body.style.cursor = 'col-resize';
+            monacoBox.style.pointerEvents = 'none';
+        });
+        function onMouseMoveV(e) {
+            const newW = (e.clientX / window.innerWidth) * 100;
+            if (newW > 20 && newW < 70) {
+                leftPane.style.width = newW + "%";
+                if(editor) editor.layout();
+            }
+        }
+        function onMouseUpV() {
+            document.removeEventListener('mousemove', onMouseMoveV);
+            document.removeEventListener('mouseup', onMouseUpV);
+            resizerV.classList.remove('active');
+            document.body.style.cursor = 'default';
+            monacoBox.style.pointerEvents = 'auto';
+        }
+
+        const resizerH = document.getElementById('dragH');
+        const consolePane = document.getElementById('consolePane');
+        resizerH.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            document.addEventListener('mousemove', onMouseMoveH);
+            document.addEventListener('mouseup', onMouseUpH);
+            resizerH.classList.add('active');
+            document.body.style.cursor = 'row-resize';
+            monacoBox.style.pointerEvents = 'none';
+        });
+        function onMouseMoveH(e) {
+            const headerH = 48; const footerH = 50;
+            const containerH = window.innerHeight - headerH;
+            const mouseRelY = e.clientY - headerH;
+            const newConsoleH = containerH - mouseRelY - footerH;
+            if (newConsoleH > 40 && newConsoleH < containerH - 100) {
+                consolePane.style.height = newConsoleH + "px";
+                if(editor) editor.layout();
+            }
+        }
+        function onMouseUpH() {
+            document.removeEventListener('mousemove', onMouseMoveH);
+            document.removeEventListener('mouseup', onMouseUpH);
+            resizerH.classList.remove('active');
+            document.body.style.cursor = 'default';
+            monacoBox.style.pointerEvents = 'auto';
+        }
+    </script>
+</body>
+</html>
